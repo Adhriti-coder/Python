@@ -21,9 +21,16 @@ ENEMY_SPEED_X = 4
 ENEMY_SPEED_Y = 40
 BULLET_SPEED_Y = 10
 COLLISION_DISTANCE = 27
+score_value = 0
+
+
 
 # 3) Initialize pygame using `pygame.init()`.
 pygame.init()
+font = pygame.font.Font('freesansbold.ttf', 32)
+textX = 10
+textY = 10
+over_font = pygame.font.Font("freesansbold.ttf", 64)
 
 # 4) Create the game window (screen) using `pygame.display.set_mode(...)`.
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
@@ -75,7 +82,11 @@ for i in range(num_of_enemies):
 #     a) Load bullet image `bullet.png`.
 #     b) Set bullet starting positions and movement speed.
 #     c) Use `bullet_state = "ready"` to track if bullet can be fired or is already moving.
-
+bulletImg = pygame.image.load("bullet.png")
+bulletX = 0
+bulletY = PLAYER_START_Y
+bulletY_change = BULLET_SPEED_Y
+bullet_state = "ready"
 # 11) Setup score display:
 #     a) Initialize `score_value = 0`.
 #     b) Load a font using `pygame.font.Font(...)`.
@@ -85,18 +96,36 @@ for i in range(num_of_enemies):
 
 # 13) Define helper functions:
 #     a) `show_score(x, y)` to render and display the score on the screen.
+def show_score(x, y):
+    # Display the current score on the screen.
+    score = font.render("Score : " + str(score_value), True, (255, 255, 255))
+    screen.blit(score, (x, y))
 #     b) `game_over_text()` to display "GAME OVER" on the screen.
+def game_over_text():
+    over_text = over_font.render("GAME OVER", True, (255, 255, 255))
+    screen.blit(over_text, (200, 250))
 #     c) `player(x, y)` to draw the player image at (x, y).
 def player(x, y):
     # Draw the player on the screen
     screen.blit(playerImg, (x, y))
 #     d) `enemy(x, y, i)` to draw the i-th enemy at (x, y).
+def enemy(x, y, i):
+    screen.blit(enemyImg[i], (x, y))
 #     e) `fire_bullet(x, y)`:
 #        - Set `bullet_state` to "fire"
 #        - Draw the bullet slightly offset from the player position.
+def fire_bullet(x, y):
+    # Fire a bullet from the player's position
+    global bullet_state
+    bullet_state = "fire"
+    screen.blit(bulletImg, (x + 16, y + 10))
 #     f) `isCollision(enemyX, enemyY, bulletX, bulletY)`:
 #        - Calculate distance between enemy and bullet using the distance formula.
 #        - Return True if distance is less than COLLISION_DISTANCE.
+def isCollision(enemyX, enemyY, bulletX, bulletY):
+    # Check if there is a collision between the enemy and a bullet
+    distance = math.sqrt((enemyX - bulletX) ** 2 + (enemyY - bulletY) ** 2)
+    return distance < COLLISION_DISTANCE
 
 # 14) Start the main game loop with `running = True`.
 running = True
@@ -111,12 +140,44 @@ while running:
                 playerX_change = -5
             elif event.key == pygame.K_RIGHT:
                 playerX_change = +5
+            elif event.key == pygame.K_SPACE and bullet_state == "ready":
+                bulletX = playerX
+                fire_bullet(bulletX, bulletY)
         if event.type == pygame.KEYUP and event.key in [pygame.K_LEFT, pygame.K_RIGHT]:
           playerX_change = 0
     playerX += playerX_change
-
     
+    for i in range(num_of_enemies):
+        
+        if enemyY[i] > 340:
+            for j in range(num_of_enemies):
+                enemyY[j] = 2000
+            game_over_text()
+            break
+        enemyX[i] += enemyX_change[i]
+        if enemyX[i] <= 0 or enemyX[i] >= SCREEN_WIDTH - 64:
+            enemyX_change[i] *= -1
+            enemyY[i] += enemyY_change[i]
+         # Collision Check
+        if isCollision(enemyX[i], enemyY[i], bulletX, bulletY):
+            bulletY = PLAYER_START_Y
+            bullet_state = "ready"
+            score_value += 1
+            enemyX[i] = random.randint(0, SCREEN_WIDTH - 64)
+            enemyY[i] = random.randint(ENEMY_START_Y_MIN, ENEMY_START_Y_MAX)
+        enemy(enemyX[i], enemyY[i], i)
+
+
+    # Bullet Movement
+    if bulletY <= 0:
+        bulletY = PLAYER_START_Y
+        bullet_state = "ready"
+    elif bullet_state == "fire":
+        fire_bullet(bulletX, bulletY)
+        bulletY -= bulletY_change
     screen.blit(playerImg, (playerX,playerY))
+    score = font.render("Score : " + str(score_value), True, (255, 255, 255))
+    screen.blit(score, (textX, textY))
     pygame.display.update()
 pygame.quit()
 
